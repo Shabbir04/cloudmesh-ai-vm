@@ -1415,30 +1415,29 @@ class OpenstackManager(CloudBaseManager):
                 logger.error(f"VM {name} not found in {self.cloud_name}")
                 return False
 
-            # Find floating IPs
-            fips = getattr(node, "public_ips", [])
+            # The floating IPs on the server's ports, from the network service.
+            # (openstacksdk servers have no ``public_ips``, which was a libcloud
+            # attribute, so nothing was found and the IP stayed allocated.)
+            conn = self._get_sdk_conn()
+            fips = [
+                fip
+                for port in conn.network.ports(device_id=node.id)
+                for fip in conn.network.ips(port_id=port.id)
+            ]
             if not fips:
+                from cloudmesh.ai.vm.logger import logger
+
+                logger.info(f"VM {name} has no floating IP to release")
                 return False
 
-            # We assume the first public IP is the floating IP to release
-            fip_address = fips[0]
-            conn = self._get_sdk_conn()
-            fip = conn.network.find_floating_ip(fip_address)
-
-            if fip:
-                try:
-                    # Attempt to remove from server first, but ignore 404/failures
-                    # because some environments (like Chameleon TACC) fail the detach call.
-                    conn.compute.remove_floating_ip_from_server(node, fip)
-                except Exception as detach_e:
-                    from cloudmesh.ai.vm.logger import logger
-                    logger.debug(f"Detach failed (expected on some clouds): {detach_e}")
-
-                # Delete the IP
-                conn.network.delete_floating_ip(fip)
-                return True
-
-            return False
+            for fip in fips:
+                if release_allocation:
+                    # back to the pool; Neutron detaches it from the port first
+                    conn.network.delete_ip(fip)
+                else:
+                    # detach only; the IP stays allocated to the project
+                    conn.network.update_ip(fip, port_id=None)
+            return True
         except Exception as e:
             from cloudmesh.ai.vm.logger import logger
 
