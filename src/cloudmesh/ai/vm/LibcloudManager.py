@@ -1,5 +1,6 @@
 # Removed builtins import; using typing.List for type hints.
 import logging
+import os
 from abc import ABC, abstractmethod
 from typing import Any, List, Dict
 
@@ -346,50 +347,52 @@ class LibcloudManager(CloudBaseManager, ABC):
             logger.error(f"Error listing regions for {self.cloud_name}: {e}")
             return []
 
+    # SSH keys use libcloud's key-pair API: list_key_pairs, import_key_pair_from_file,
+    # get_key_pair and delete_key_pair. (libcloud has no list_keys, upload_key or
+    # delete_key, so asking for those made every provider report "not supported".)
+    # Drivers without key pairs (for example GCE and Azure ARM) raise
+    # NotImplementedError, which is reported as "not supported".
+
     def get_keys(self) -> List[dict[str, Any]]:
         try:
-            if hasattr(self.driver, "list_keys"):
-                keys = self.driver.list_keys()
-                return [
-                    {"name": k.name, "fingerprint": getattr(k, "fingerprint", "N/A")}
-                    for k in keys
-                ]
+            pairs = self.driver.list_key_pairs()
+        except NotImplementedError:
             raise ProviderFeatureNotSupported(self.cloud_name, "get_keys")
         except Exception as e:
-            if isinstance(e, ProviderFeatureNotSupported):
-                raise e
             logger.error(f"Error getting keys for {self.cloud_name}: {e}")
             return []
+        return [
+            {"name": k.name, "fingerprint": getattr(k, "fingerprint", None) or "N/A"}
+            for k in pairs
+        ]
 
     def upload_key(
         self, key_path: str, key_name: str, vm_name: str | None = None
     ) -> bool:
         """
-        Uploads a public key to the cloud provider using libcloud.
+        Uploads a public key file to the cloud provider as the key pair ``key_name``.
         """
         try:
-            if hasattr(self.driver, "upload_key"):
-                self.driver.upload_key(key_path, key_name)
-                return True
+            self.driver.import_key_pair_from_file(
+                key_name, os.path.expanduser(os.fspath(key_path))
+            )
+            return True
+        except NotImplementedError:
             raise ProviderFeatureNotSupported(self.cloud_name, "upload_key")
         except Exception as e:
-            if isinstance(e, ProviderFeatureNotSupported):
-                raise e
             logger.error(f"Error uploading key {key_name} in {self.cloud_name}: {e}")
             return False
 
     def delete_key(self, key_name: str, vm_name: str | None = None) -> bool:
         """
-        Deletes a public key from the cloud provider using libcloud.
+        Deletes the key pair ``key_name`` from the cloud provider.
         """
         try:
-            if hasattr(self.driver, "delete_key"):
-                self.driver.delete_key(key_name)
-                return True
+            pair = self.driver.get_key_pair(key_name)
+            return bool(self.driver.delete_key_pair(pair))
+        except NotImplementedError:
             raise ProviderFeatureNotSupported(self.cloud_name, "delete_key")
         except Exception as e:
-            if isinstance(e, ProviderFeatureNotSupported):
-                raise e
             logger.error(f"Error deleting key {key_name} in {self.cloud_name}: {e}")
             return False
 
