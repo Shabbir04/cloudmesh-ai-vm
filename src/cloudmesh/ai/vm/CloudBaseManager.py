@@ -250,10 +250,12 @@ class CloudBaseManager(BaseVMProvider, ABC):
         """
         Generic SSH command executor.
         """
-        import os
         import subprocess
 
-        key_path = os.path.expanduser(key_path)
+        from cloudmesh.ai.vm.key_utils import private_key_path
+
+        # ssh -i needs the private key; key_path usually names the public one (#131)
+        key_path = private_key_path(key_path)
 
         ssh_cmd = [
             "ssh",

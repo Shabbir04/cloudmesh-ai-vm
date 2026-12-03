@@ -13,8 +13,8 @@ from cloudmesh.ai.vm.exceptions import (
     VMResourceError,
     ProviderFeatureNotSupported,
 )
-# Helper to resolve SSH key location and name in a unified way.
-from cloudmesh.ai.vm.key_utils import resolve_key_path
+# Helpers to resolve the SSH key location and name, and the private key for ssh -i.
+from cloudmesh.ai.vm.key_utils import private_key_path, resolve_key_path
 from cloudmesh.ai.command._shared.exceptions import VMCommandError
 
 
@@ -725,7 +725,8 @@ class OpenstackManager(CloudBaseManager):
             return False
 
         cloud_config = self.get_cloud_config(self.cloud_name)
-        key_path = cloud_config.get("key_path", "~/.ssh/id_rsa")
+        # ssh -i needs the private key; key_path usually names the public one (#131)
+        key_path = private_key_path(cloud_config.get("key_path", "~/.ssh/id_rsa"))
         user = cloud_config.get("user", "ubuntu")
 
         self.print(
@@ -1455,13 +1456,12 @@ class OpenstackManager(CloudBaseManager):
                 return f"Error: No floating IP found for VM {name}. Please assign one first."
 
             cloud_config = self.get_cloud_config(self.cloud_name)
-            key_path = cloud_config.get("key_path", "~/.ssh/id_rsa")
+            # ssh -i needs the private key; key_path usually names the public one,
+            # which ssh refuses, so the login failed without an ssh-agent (#131)
+            key_path = private_key_path(cloud_config.get("key_path", "~/.ssh/id_rsa"))
             user = cloud_config.get("user", "ubuntu")
 
-            import os
             import subprocess
-
-            key_path = os.path.expanduser(key_path)
 
             ssh_cmd = [
                 "ssh",

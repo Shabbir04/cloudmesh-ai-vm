@@ -24,6 +24,9 @@ the two manager classes. It centralises the handling of the following cases:
 The function returns a tuple ``(key_path: Path, key_name: str)``.  Errors are
 raised as ``VMCommandError`` (imported from ``cloudmesh.ai.command._shared``) so
 that calling code can handle them uniformly.
+
+A second helper, ``private_key_path``, turns a configured (public) ``key_path``
+into the private key that ``ssh -i`` needs (issue #131).
 """
 
 from __future__ import annotations
@@ -102,3 +105,17 @@ def resolve_key_path(config: dict) -> Tuple[Path, str]:
     key_path = pub_keys[0]
     key_name = explicit_key_name or key_path.stem
     return key_path, key_name
+
+
+def private_key_path(key_path: str | os.PathLike) -> str:
+    """Return the private key to pass to ``ssh -i`` for a configured ``key_path``.
+
+    ``key_path`` in ``clouds.yaml`` usually names the *public* key, because that
+    is the file uploaded to the cloud (for example ``~/.ssh/id_ed25519.pub``).
+    ``ssh -i`` needs the *private* key: given the public one, ssh ignores it
+    ("bad permissions") and the login fails unless the key is also loaded in an
+    ssh-agent (issue #131). The private key is the same path without ``.pub``.
+    ``~`` is expanded; a path without ``.pub`` is returned unchanged.
+    """
+    path = os.path.expanduser(os.fspath(key_path))
+    return path[: -len(".pub")] if path.endswith(".pub") else path
