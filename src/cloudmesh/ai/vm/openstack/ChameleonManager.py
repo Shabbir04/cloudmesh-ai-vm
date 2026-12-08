@@ -1842,6 +1842,25 @@ class Provider(CloudBaseManager):
             self.print(f"Error listing Chameleon regions: {e}")
             return []
 
+    def get_provider_info(self) -> dict[str, Any]:
+        """Gets detailed information about the Chameleon provider.
+
+        Returns a dictionary containing the provider name, the configured
+        cloud name, and the raw cloud configuration dictionary.  This mirrors
+        the ``get_provider_info`` implementations found in other providers
+        (e.g., Multipass, Lima, VirtualBox) and satisfies the expectations of
+        the smoke tests, which call ``simple_vm.get_provider_info()``.
+        """
+        # Retrieve the provider-specific configuration. ``get_cloud_config``
+        # gracefully handles missing or malformed configuration and returns an
+        # empty dictionary in those cases.
+        config = self.get_cloud_config(self.cloud_name) or {}
+        return {
+            "provider": "Chameleon",
+            "cloud_name": self.cloud_name,
+            "config": config,
+        }
+
     def create_reservation(
         self,
         name: str,
