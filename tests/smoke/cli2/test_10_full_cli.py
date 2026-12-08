@@ -9,15 +9,18 @@ security‑group → ssh‑config → shelve → cleanup).
 import importlib
 
 _MODULES_IN_ORDER = [
-    "tests.smoke.cli2.test_01_a_provider",
-    "tests.smoke.cli2.test_02_b_start",
-    "tests.smoke.cli2.test_03_f_images",
-    "tests.smoke.cli2.test_04_g_flavors",
-    "tests.smoke.cli2.test_05_c_key_mgmt",
-    "tests.smoke.cli2.test_06_h_security_group",
-    "tests.smoke.cli2.test_07_i_ssh_config",
-    "tests.smoke.cli2.test_08_d_shelve",
-    "tests.smoke.cli2.test_09_e_cleanup",
+    "tests.smoke.cli2.test_01_provider",
+    # Images and flavors no longer depend on the VM being started, so they can run
+    # before the start phase.  Ordering them earlier also mirrors a more natural
+    # provider‑capability check (list images → list flavors) prior to VM lifecycle.
+    "tests.smoke.cli2.test_03_images",
+    "tests.smoke.cli2.test_04_flavors",
+    "tests.smoke.cli2.test_02_start",
+    "tests.smoke.cli2.test_05_key_mgmt",
+    "tests.smoke.cli2.test_06_security_group",
+    "tests.smoke.cli2.test_07_ssh_config",
+    "tests.smoke.cli2.test_08_shelve",
+    "tests.smoke.cli2.test_09_cleanup",
 ]
 
 for _mod in _MODULES_IN_ORDER:

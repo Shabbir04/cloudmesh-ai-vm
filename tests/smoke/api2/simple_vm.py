@@ -33,11 +33,17 @@ class SimpleVM:
         return self.provider.get_security_groups()
 
     def get_provider_info(self):
+        """Retrieve provider metadata.
+
+        The smoke‑API2 tests expect the ``SimpleVM`` helper to expose a
+        ``get_provider_info`` method that proxies to the underlying provider's
+        ``get_provider_info`` implementation. All built‑in providers (Multipass,
+        Chameleon, AWS, Azure, etc.) implement this method and return a dictionary
+        with at least a ``"provider"`` key. This wrapper enables the test suite to
+        work uniformly regardless of the specific provider in use.
+        """
         return self.provider.get_provider_info()
 
-    # ---------------------------------------------------------------------
-    # Phase‑B – ensure the VM is running
-    # ---------------------------------------------------------------------
     def ensure_running(self):
         """Ensure the VM is in the provider's *running* state without creating a duplicate.
 
@@ -47,33 +53,42 @@ class SimpleVM:
         created it), the provider would launch a second instance with the same name,
         leading to duplicate VMs.
 
-        The revised logic:
+        Revised logic:
         1️⃣  Check ``provider.exists`` – if the VM exists, verify its status.
         2️⃣  If it is already running (matches ``cfg.running_status``), return ``True``.
-        3️⃣  If the VM exists but is not running, defer to ``provider.start`` which
-            on many providers is a no‑op for an existing stopped VM (or will raise –
-            we catch and ignore the error).
+        3️⃣  If the VM exists but is not running, attempt to ``start`` it (most providers
+            treat ``start`` on an existing stopped VM as a no‑op).
         4️⃣  If the VM does not exist, start it.
-        Finally, wait for the expected running state.
+        5️⃣  Finally, wait for the expected running state using a generous timeout.
         """
-        try:
-            if self.provider.exists(self.vm_name):
-                # Verify current status – if already running we are done.
-                if self.provider.wait_for_status(self.vm_name, self.cfg.running_status, timeout=60):
-                    return True
-                # Exists but not running – attempt to start (may raise if provider
-                # does not support start on an existing VM; ignore such errors).
+        # 1️⃣  Does the VM already exist?
+        if self.provider.exists(self.vm_name):
+            # 2️⃣  Verify its current status.
+            if self.provider.wait_for_status(
+                self.vm_name,
+                self.cfg.running_status,
+                timeout=60,
+            ):
+                return True
+            # 3️⃣  VM exists but not yet running – try to start it.
+            try:
                 self.provider.start(name=self.vm_name)
-            else:
-                # VM does not exist – create it.
-                self.provider.start(name=self.vm_name)
-        except Exception:
-            # ``start`` may raise if the VM is already running or the provider
-            # does not support starting an existing VM.  Ignoring the exception
-            # preserves idempotence.
-            pass
-        # Wait for the VM to reach the running status.
-        return self.provider.wait_for_status(self.vm_name, self.cfg.running_status, timeout=600)
+            except Exception as e:
+                # ``start`` may raise if the provider does not support starting an
+                # existing VM (e.g., OpenStack will raise a conflict).  Swallow the
+                # exception because the subsequent wait will handle any remaining
+                # state transition.
+                self.provider.print(f"⚠️ start on existing VM raised: {e}")
+        else:
+            # 4️⃣  VM does not exist – create it.
+            self.provider.start(name=self.vm_name)
+
+        # 5️⃣  Wait for the VM to become running (use a longer timeout to be safe).
+        return self.provider.wait_for_status(
+            self.vm_name,
+            self.cfg.running_status,
+            timeout=600,
+        )
 
     # ---------------------------------------------------------------------
     # Phase‑C – SSH‑key management

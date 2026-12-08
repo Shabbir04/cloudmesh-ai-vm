@@ -249,6 +249,25 @@ class Provider(CloudBaseManager):
 
         self._chi_initialized = True
 
+    # ---------------------------------------------------------------------
+    # Compatibility shim for test utilities that expect a ``user`` entry in the
+    # cloud configuration.
+    # ---------------------------------------------------------------------
+    def get_cloud_config(self, cloud_name: str) -> dict[str, Any]:
+        """Return the provider configuration, ensuring a ``user`` key.
+
+        The ``verify_connectivity_ssh_execute`` helper (see
+        ``tests/smoke/lifecycle_unified.py``) looks up ``provider.get_cloud_config(...).get("user", "ubuntu")`` to
+        determine the SSH username.  Chameleon historically stores this value under
+        the key ``username``.  To maintain backward compatibility while satisfying the
+        test suite, we delegate to the superclass implementation and copy ``username``
+        to ``user`` when the latter is missing.
+        """
+        cfg = super().get_cloud_config(cloud_name) or {}
+        if "username" in cfg and "user" not in cfg:
+            cfg["user"] = cfg["username"]
+        return cfg
+
     def _wait_for_server_deletion(self, server_id: str, timeout: int = 300, interval: int = 3) -> bool:
         """Wait until the server with ``server_id`` is no longer present.
 
