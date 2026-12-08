@@ -23,6 +23,8 @@ import humanize
 from keystoneauth1.exceptions.catalog import EndpointNotFound
 from cloudmesh.ai.vm.CloudBaseManager import CloudBaseManager
 from cloudmesh.ai.vm.exceptions import ConfigError, VMProviderError, VMResourceError
+# The private key for ssh -i (key_path in clouds.yaml usually names the public key, #131)
+from cloudmesh.ai.vm.key_utils import private_key_path
 from cloudmesh.ai.vm.logger import logger
 from .ChameleonAuthManager import authenticate_chi_from_cloud
 
@@ -935,7 +937,7 @@ class Provider(CloudBaseManager):
                 ssh_user = "cc" if image_name and image_name.startswith("CC-") else username
                 self.print("\nVM is ready! You can SSH in using:")
                 self.print(
-                    f"ssh -i {os.path.expanduser(cloud_config.get('key_path', '~/.ssh/id_rsa'))} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null {ssh_user}@{fip_addr}"
+                    f"ssh -i {private_key_path(cloud_config.get('key_path', '~/.ssh/id_rsa'))} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null {ssh_user}@{fip_addr}"
                 )
 
             return vm_name
@@ -1621,7 +1623,8 @@ class Provider(CloudBaseManager):
             return False
 
         cloud_config = self.get_cloud_config("chameleon")
-        key_path = cloud_config.get("key_path", "~/.ssh/id_rsa")
+        # ssh -i needs the private key; key_path usually names the public one (#131)
+        key_path = private_key_path(cloud_config.get("key_path", "~/.ssh/id_rsa"))
 
         # Use 'cc' for images starting with CC-, otherwise use config username
         # Note: This requires fetching the server to check the image name

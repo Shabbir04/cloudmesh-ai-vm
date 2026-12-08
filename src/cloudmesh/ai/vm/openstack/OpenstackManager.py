@@ -16,8 +16,8 @@ from cloudmesh.ai.vm.exceptions import (
 # Logger for unified message handling and secret masking
 from cloudmesh.ai.vm.logger import logger
 
-# Helper to resolve SSH key location and name in a unified way.
-from cloudmesh.ai.vm.key_utils import resolve_key_path
+# Helpers to resolve the SSH key location and name, and the private key for ssh -i.
+from cloudmesh.ai.vm.key_utils import private_key_path, resolve_key_path
 from cloudmesh.ai.command._shared.exceptions import VMCommandError
 
 
@@ -871,7 +871,8 @@ class OpenstackManager(CloudBaseManager):
             return False
 
         cloud_config = self.get_cloud_config(self.cloud_name)
-        key_path = cloud_config.get("key_path", "~/.ssh/id_rsa")
+        # ssh -i needs the private key; key_path usually names the public one (#131)
+        key_path = private_key_path(cloud_config.get("key_path", "~/.ssh/id_rsa"))
         user = cloud_config.get("user", "ubuntu")
 
         self.print(
