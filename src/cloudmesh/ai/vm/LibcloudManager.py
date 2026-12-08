@@ -39,7 +39,7 @@ class LibcloudManager(CloudBaseManager, ABC):
             list_nodes = getattr(self.driver, "list_nodes", None)
 
             if callable(list_nodes):
-                nodes = list_nodes()
+                nodes = [n for n in list_nodes() if not self._is_deleted(n)]
 
                 # Exact name always takes precedence over an ID collision.
                 node = next(
@@ -65,6 +65,16 @@ class LibcloudManager(CloudBaseManager, ABC):
         except Exception as e:
             logger.error(f"Error retrieving VM {name} in {self.cloud_name}: {e}")
             return None
+
+    def _is_deleted(self, node: Any) -> bool:
+        """Return True if *node* has been deleted.
+
+        Some clouds keep deleted nodes visible for a while (EC2 for about an hour).
+        ``get_vm`` and ``list_instances`` leave them out, so a deleted VM is gone
+        from ``cmx vm list`` and its name can be used again. Compared as a string
+        (``NodeState.TERMINATED == "terminated"``) so it also works with the test stub.
+        """
+        return getattr(node, "state", None) == "terminated"
 
     @abstractmethod
     def _get_driver(self) -> Any:
@@ -128,7 +138,9 @@ class LibcloudManager(CloudBaseManager, ABC):
             node = self.driver.create_node(name=vm_name, image=img, size=flv)
             logger.info(f"Successfully started {self.cloud_name} VM {vm_name} (ID: {node.id})")
 
-            return node.id
+            # Return the name, as the other providers do: ``cmx vm start`` prints it
+            # and stores it as the last VM. Lookups accept the name or the ID.
+            return vm_name
         except Exception as e:
             logger.error(f"Libcloud start failed for {self.cloud_name}: {e}")
             raise e
@@ -256,13 +268,15 @@ class LibcloudManager(CloudBaseManager, ABC):
         """
         try:
             nodes = self.driver.list_nodes()
+            # Lowercase keys, as ``cmx vm list`` and the other providers use.
             return [
                 {
-                    "Name": n.name,
-                    "IP": n.public_ips[0] if n.public_ips else "N/A",
-                    "Status": n.state,
+                    "name": n.name,
+                    "ip": n.public_ips[0] if n.public_ips else "N/A",
+                    "status": n.state,
                 }
                 for n in nodes
+                if not self._is_deleted(n)
             ]
         except Exception as e:
             logger.error(f"Error listing VMs in {self.cloud_name}: {e}")

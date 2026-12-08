@@ -10,7 +10,7 @@ import pytest
 from click.testing import CliRunner
 
 from .cli_step_helper import setup_cli_config
-from .provider_params import PROVIDER_DEFAULTS
+from .provider_params import PROVIDER_DEFAULTS, provider_config
 
 # ---------------------------------------------------------------------------
 # Global test environment – make output deterministic for CI.
@@ -37,6 +37,14 @@ def provider(request):
     return request.param
 
 
+def _provider_config_or_skip(provider):
+    """Return ``provider_config(provider)``, or skip if its clouds.yaml entry is missing."""
+    cfg = provider_config(provider)
+    if cfg is None:
+        pytest.skip(f"{provider}: no '{provider}' entry in ~/.config/cloudmesh/clouds.yaml")
+    return cfg
+
+
 @pytest.fixture
 def cli_cfg(tmp_path_factory, provider):
     """Create a temporary ``clouds.yaml`` for the given ``provider``.
@@ -45,7 +53,7 @@ def cli_cfg(tmp_path_factory, provider):
     The session scope ensures the temporary config persists across all phase
     tests for a particular provider.
     """
-    cfg = PROVIDER_DEFAULTS[provider].copy()
+    cfg = _provider_config_or_skip(provider)
     yaml_cfg = {k: v for k, v in cfg.items() if not k.startswith("has_")}
     temp_dir = tmp_path_factory.mktemp(f"cli2_{provider}")
     return setup_cli_config(temp_dir, provider, yaml_cfg)
@@ -54,4 +62,4 @@ def cli_cfg(tmp_path_factory, provider):
 @pytest.fixture
 def provider_info(provider):
     """Expose the full configuration dictionary for the given provider."""
-    return PROVIDER_DEFAULTS[provider]
+    return _provider_config_or_skip(provider)

@@ -188,7 +188,7 @@ class TestLibcloudProviders:
 
             # Test Start
             result = provider.start(name="test-vm")
-            assert result == "vm-123"
+            assert result == "test-vm"
             mock_driver.list_images.assert_called_once_with(ex_image_ids=["ami-123"])
             mock_driver.create_node.assert_called_once_with(
                 name="test-vm",
@@ -223,7 +223,7 @@ class TestLibcloudProviders:
             # Test List
             vms = provider.list_instances()
             assert len(vms) == 2
-            assert {vm["Name"] for vm in vms} == {
+            assert {vm["name"] for vm in vms} == {
                 "existing-vm",
                 "test-vm",
             }
@@ -748,7 +748,7 @@ class TestAwsEC2Creation:
 
         result = provider.start(name="test-ec2")
 
-        assert result == "i-new123"
+        assert result == "test-ec2"
         provider.driver.list_images.assert_called_once_with(ex_image_ids=["ami-123456"])
         provider.driver.create_node.assert_called_once_with(
             name="test-ec2",
@@ -768,7 +768,7 @@ class TestAwsEC2Creation:
             flavor="t3.small",
         )
 
-        assert result == "i-new123"
+        assert result == "test-ec2"
         provider.driver.create_node.assert_called_once_with(
             name="test-ec2",
             image=image,
@@ -835,7 +835,7 @@ class TestAwsEC2Creation:
             assign_public_ip=True,
         )
 
-        assert result == "i-new123"
+        assert result == "test-ec2"
         provider.driver.ex_list_subnets.assert_called_once_with(subnet_ids=["subnet-123"])
         provider.driver.create_node.assert_called_once_with(
             name="test-ec2",

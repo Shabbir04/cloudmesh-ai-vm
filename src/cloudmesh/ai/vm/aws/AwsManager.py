@@ -37,6 +37,12 @@ class Provider(LibcloudManager):
         """Resolve an AWS instance using the shared name-first lookup."""
         return self.get_vm(identifier)
 
+    def _is_deleted(self, node: Any) -> bool:
+        """EC2 keeps a deleted instance for about an hour, first as "shutting-down"
+        (which libcloud reports as "unknown") and then as "terminated"."""
+        status = (getattr(node, "extra", None) or {}).get("status")
+        return status in ("shutting-down", "terminated") or super()._is_deleted(node)
+
     def start(
         self,
         name: str | None = None,
@@ -109,7 +115,12 @@ class Provider(LibcloudManager):
             **create_kwargs,
         )
         logger.info("Created AWS EC2 instance %s (ID: %s)", vm_name, node.id)
-        return node.id
+        # Wait until EC2 reports the instance as running and its address is set, as
+        # the other providers wait for their VMs. Before that, EC2 refuses to stop it.
+        address = "public_ips" if assign_public_ip else "private_ips"
+        self.driver.wait_until_running([node], wait_period=5, timeout=300, ssh_interface=address)
+        # Return the name, as the other providers do (see LibcloudManager.start).
+        return vm_name
 
     def exists(self, name: str) -> bool:
         """Check whether an AWS EC2 instance exists by name or ID."""

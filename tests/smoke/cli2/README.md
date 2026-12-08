@@ -86,6 +86,28 @@ Adding `-vv` (in addition to `-q -s`) gives you:
 1. Edit `tests/smoke/cli2/provider_params.py` and add an entry to `PROVIDER_DEFAULTS`
    with any required keys (e.g. `image`, `flavor`, `key_path`) and capability flags (`has_key`, `has_shelve`, `has_security_groups`).
 2. The `ALL_PROVIDERS` list is derived automatically; no further changes are needed.
+3. If the provider needs credentials or values that differ per user (for example
+   AWS access keys and AMI ids), add its name to `FROM_CLOUDS_YAML` instead of
+   putting them in `PROVIDER_DEFAULTS`. Its entry from `~/.config/cloudmesh/clouds.yaml`
+   is then used, and its tests are skipped if that entry is missing.
+
+## AWS
+The AMI, instance type, region, key pair, network and access keys come from the
+`aws` entry in `~/.config/cloudmesh/clouds.yaml`. The test starts one instance
+of that type and deletes it at the end.
+
+```bash
+.venv/bin/pytest --import-mode=append --confcutdir=tests/smoke/cli2 -k aws tests/smoke/cli2
+```
+
+* `--import-mode=append`: the repository root contains a `libcloud/` stub package.
+  With `PYTHONPATH=.` or `python -m pytest` it is imported instead of the real
+  apache-libcloud, and AWS gets a dummy driver that never contacts EC2.
+  `.venv/bin/pytest` with `--import-mode=append` puts the repository root last on
+  `sys.path`, so the real library is used.
+* `--confcutdir=tests/smoke/cli2`: loads only this directory's `conftest.py`. The
+  parent `tests/smoke/conftest.py` deletes every VM named `*smoke-*` or `test-*`
+  on all providers at the end of the session.
 
 ## Adding a New Phase
 1. Create a new file named `<NN>_<description>.py` where `<NN>` is the next unused number (e.g., `11_test_new_feature.py`).

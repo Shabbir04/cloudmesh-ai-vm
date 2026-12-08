@@ -60,7 +60,40 @@ PROVIDER_DEFAULTS = {
         "has_shelve": False,
         "has_security_groups": False,
     },
+    # The AMI, instance type, region, key pair, network and access keys come from
+    # the ``aws`` entry in ~/.config/cloudmesh/clouds.yaml (see FROM_CLOUDS_YAML).
+    "aws": {
+        "has_key": True,
+        "has_shelve": False,
+        "has_security_groups": True,
+    },
 }
+
+# Providers whose settings are read from the user's clouds.yaml. AWS needs access
+# keys, which must never be in the repository, and AMI ids differ per region, so
+# there are no useful defaults for it.
+FROM_CLOUDS_YAML = {"aws"}
+
+
+def provider_config(provider: str) -> dict | None:
+    """Return the settings for ``provider``.
+
+    For a provider in ``FROM_CLOUDS_YAML`` its entry in
+    ``~/.config/cloudmesh/clouds.yaml`` is added to the defaults (the entry wins).
+    Returns ``None`` if that entry is missing, so the caller can skip the test.
+    """
+    cfg = dict(PROVIDER_DEFAULTS[provider])
+    if provider in FROM_CLOUDS_YAML:
+        config_path = os.path.expanduser("~/.config/cloudmesh/clouds.yaml")
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                entry = ((yaml.safe_load(f) or {}).get("clouds") or {}).get(provider)
+        except OSError:
+            entry = None
+        if not isinstance(entry, dict):
+            return None
+        cfg.update(entry)
+    return cfg
 
 
 # Convenience list used by ``@pytest.mark.parametrize`` in the test modules.
