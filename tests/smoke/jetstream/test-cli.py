@@ -104,7 +104,7 @@ def test_jetstream_cli_lifecycle(runner, config):
     plain_output = Text.from_ansi(result.output).plain
     print(f"Plain output for VM name extraction:\n{plain_output}")
     # Adjust the regex to match the new "Generating VM:" phrasing.
-    match = re.search(r"(?:Generating VM: |Successfully started VM )([\\w-]+)", plain_output)
+    match = re.search(r"(?:Generating VM: |Successfully started VM )([\w-]+)", plain_output)
     if match:
         vm_name = match.group(1)
     else:
@@ -151,12 +151,14 @@ def test_jetstream_cli_lifecycle(runner, config):
 
         banner("11. keys upload", c="#")
         with StopWatch.timer("key_upload"):
-            # Resolve the public key path using the provider configuration's key_path.
-            # The config fixture guarantees that "key_path" points to the private key.
-            # Append ".pub" to get the public key file.
-            pub_key_path = f"{config.get('key_path')}.pub"
-            banner(f"cmx vm key upload {pub_key_path}")  # Show command before execution
-            result = runner.invoke(vm.vm_group, ["key", "upload", pub_key_path], env=env)
+            # The public key file: key_path in clouds.yaml may name the private key
+            # or, as usual, the public key itself (ending in .pub).
+            key_path = config.get("key_path")
+            pub_key_path = key_path if key_path.endswith(".pub") else f"{key_path}.pub"
+            # Upload it as smoke-key, the name that step 12 deletes; without --name
+            # the key was named after the file and stayed in the project.
+            banner(f"cmx vm key upload {pub_key_path} --name smoke-key")  # Show command before execution
+            result = runner.invoke(vm.vm_group, ["key", "upload", pub_key_path, "--name", "smoke-key"], env=env)
         print(result.output)
         if result.exit_code != 0:
             pytest.skip("Jetstream key upload failed")

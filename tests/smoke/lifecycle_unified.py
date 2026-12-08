@@ -237,16 +237,27 @@ pprint(data)
 config = DotDict(data)
 
 
+def _cloud_value(cloud: str, key: str, default: Any = None) -> Any:
+    """Return a value from clouds.yaml, or ``default`` if the cloud or the key is missing.
+
+    ``PROVIDER_CONFIGS`` is built when this module is imported, and ``conftest.py``
+    imports it, so a missing field here stopped every smoke test at collection
+    (``'DotDict' object has no attribute 'username'``), not only the provider
+    that uses it.
+    """
+    return (config.get("clouds") or {}).get(cloud, {}).get(key, default)
+
+
 PROVIDER_CONFIGS = [
     ProviderTestConfig(
         name="chameleon",
         provider_class=ChameleonProvider,
         cloud_config={
-            "image": config.clouds.chameleon.image,
-            "flavor": config.clouds.chameleon.flavor,
-            "username": config.clouds.chameleon.username,
-            "key_name": config.clouds.chameleon.key_name,
-            "key_path": config.clouds.chameleon.key_path,
+            "image": _cloud_value("chameleon", "image"),
+            "flavor": _cloud_value("chameleon", "flavor"),
+            "username": _cloud_value("chameleon", "username", "smoke_test_user"),
+            "key_name": _cloud_value("chameleon", "key_name"),
+            "key_path": _cloud_value("chameleon", "key_path"),
         },
         running_status="active",
         stopped_status="stopped",
@@ -257,7 +268,7 @@ PROVIDER_CONFIGS = [
         provider_class=OpenstackManager,
         cloud_config={
             "image": "Featured-Ubuntu22",
-            "flavor": config.clouds.jetstream.flavor,
+            "flavor": _cloud_value("jetstream", "flavor"),
         },
         running_status="active",
         stopped_status="Stopped",
