@@ -5,17 +5,13 @@ import uuid
 from tests.smoke.cli2.cli_step_helper import cli_step, run_cli
 from tests.smoke.cli2.banner_signature import banner_signature
 from tests.smoke.cli2.provider_params import ALL_PROVIDERS
-from tests.smoke.cli2 import shared_state
 
 
 @pytest.mark.parametrize("provider", ALL_PROVIDERS, indirect=True)
 @banner_signature
-def test_key_upload_and_delete(provider, provider_info, tmp_path):
+def test_key_upload_and_delete(provider, provider_info, cli_cfg, runner, tmp_path):
     """Phase C – upload and then delete an SSH key (if the provider supports it)."""
-    cfg = shared_state.state.get("config_path")
-    runner = shared_state.state.get("runner")
-    if not cfg or not runner:
-        pytest.skip("VM not started; key‑management phase requires prior start")
+    cfg = cli_cfg
 
     # Retrieve key_path from provider defaults.
     key_path = provider_info.get("key_path")

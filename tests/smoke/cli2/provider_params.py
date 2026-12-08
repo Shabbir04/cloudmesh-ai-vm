@@ -23,7 +23,8 @@ PROVIDER_DEFAULTS = {
     },
     "multipass": {
         "template": "ubuntu",
-        "has_key": False,
+        "key_path": "~/.ssh/id_rsa",
+        "has_key": True,
         "has_shelve": False,
         "has_security_groups": False,
     },
@@ -94,4 +95,4 @@ def _load_default_provider() -> str:
 
 # ``ALL_PROVIDERS`` now contains only the default provider, ensuring the smoke suite
 # runs a single iteration per test module.
-ALL_PROVIDERS = [_load_default_provider()]
+ALL_PROVIDERS = list(PROVIDER_DEFAULTS.keys())

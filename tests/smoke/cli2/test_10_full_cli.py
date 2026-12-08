@@ -1,8 +1,8 @@
 """Driver module that imports all numbered phase files in order.
 
-Running this file (`pytest -q -vv -s tests/smoke/cli2/10_test_full_cli.py`) will
+Running this file (`pytest -q -vv -s tests/smoke/cli2/test_10_full_cli.py`) will
 execute the complete CLI smoke‑test lifecycle for each provider, respecting the
-desired ordering (provider list → start → images → flavors → key‑mgmt →
+desired ordering (provider list → images → flavors → start → key‑mgmt →
 security‑group → ssh‑config → shelve → cleanup).
 """
 
@@ -13,9 +13,9 @@ _MODULES_IN_ORDER = [
     # Images and flavors no longer depend on the VM being started, so they can run
     # before the start phase.  Ordering them earlier also mirrors a more natural
     # provider‑capability check (list images → list flavors) prior to VM lifecycle.
-    "tests.smoke.cli2.test_03_images",
-    "tests.smoke.cli2.test_04_flavors",
-    "tests.smoke.cli2.test_02_start",
+    "tests.smoke.cli2.test_02_images",
+    "tests.smoke.cli2.test_03_flavors",
+    "tests.smoke.cli2.test_04_start",
     "tests.smoke.cli2.test_05_key_mgmt",
     "tests.smoke.cli2.test_06_security_group",
     "tests.smoke.cli2.test_07_ssh_config",
